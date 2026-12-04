@@ -60,7 +60,7 @@ dp() { sh "$DP" "$@" </dev/null; } # never a TTY on stdin; --yes also disables /
 # ------------------------------------------------------------------------
 echo "basics"
 setup
-eq "version" "$(dp version)" "dockprofiles 0.2.0"
+eq "version" "$(dp version)" "dockprofiles 0.2.1"
 dp help >/dev/null 2>&1; eq "help exits 0" $? 0
 dp bogus >/dev/null 2>&1; eq "unknown command exits 2" $? 2
 dp add >/dev/null 2>&1; eq "add before init exits 1" $? 1
@@ -160,6 +160,12 @@ eq "marker updated" "$($PLB -c 'Print :DockProfilesSourceVersion' "$LP/Contents/
 eq "identity kept after sync" "$($PLB -c 'Print :CFBundleIdentifier' "$LP/Contents/Info.plist")" "local.dockprofiles.work"
 check "signature valid after sync" codesign --verify --deep "$LP"
 dp doctor >/dev/null 2>&1; eq "doctor ok after sync" $? 0
+mkdir -p "$HOME/Applications/Firefox work.app/Contents"
+dp doctor >/dev/null 2>&1; eq "doctor warns on same-named app (exit 3)" $? 3
+out=$(dp doctor --json 2>/dev/null); contains "doctor json names the collision" "$out" "another app is also named 'Firefox work'"
+out=$(dp doctor 2>&1); contains "doctor message lists the other app" "$out" "$HOME/Applications/Firefox work.app"
+rm -rf "$HOME/Applications/Firefox work.app"
+dp doctor >/dev/null 2>&1; eq "doctor ok once the twin is gone" $? 0
 mk_stub "$APP" 102.0
 "$LP/Contents/MacOS/firefox" & fpid=$!; sleep 1
 dp sync >/dev/null 2>&1; eq "sync skips running launcher (exit 4)" $? 4
@@ -209,7 +215,7 @@ kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null
 echo "install"
 setup; out=$(dp install --prefix "$T/bin" 2>/dev/null)
 check "install copies the tool" test -x "$T/bin/dockprofiles"
-eq "installed tool runs" "$(sh "$T/bin/dockprofiles" version)" "dockprofiles 0.2.0"
+eq "installed tool runs" "$(sh "$T/bin/dockprofiles" version)" "dockprofiles 0.2.1"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

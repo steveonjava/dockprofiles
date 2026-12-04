@@ -15,7 +15,7 @@
 
 set -u
 
-DP_VERSION="0.2.0"
+DP_VERSION="0.2.1"
 DP_RAW_URL=${DP_RAW_URL:-"https://raw.githubusercontent.com/steveonjava/dockprofiles/main/dockprofiles"}
 DP_CONFIG_DIR=${DP_CONFIG_DIR:-"$HOME/.config/dockprofiles"}
 DP_CONFIG="$DP_CONFIG_DIR/config"
@@ -562,6 +562,17 @@ cmd_remove() {
   return 0
 }
 
+# Other .app bundles that share a launcher's file name (link routers resolve apps by name).
+name_twins() { # LAUNCHER_PATH -> prints paths of other apps with the same file name
+  _b=$(basename "$1")
+  for _d in /Applications "$HOME/Applications" "$APPS_DIR"; do
+    [ -d "$_d" ] && find "$_d" -maxdepth 3 -iname "$_b" -type d -prune 2>/dev/null
+  done | while IFS= read -r _p; do [ "$_p" = "$1" ] || printf '%s\n' "$_p"; done | sort -u
+}
+resolve_app_name() { # LABEL -> path macOS opens for `open -a LABEL`
+  osascript -l JavaScript -e 'ObjC.import("AppKit"); var p=$.NSWorkspace.sharedWorkspace.fullPathForApplication(ObjC.unwrap($.NSProcessInfo.processInfo.arguments)[ObjC.unwrap($.NSProcessInfo.processInfo.arguments).length-1]); p ? ObjC.unwrap(p) : ""' "$1" 2>/dev/null
+}
+
 chk() { # STATUS NAME DETAIL
   case $1 in warn) WARNINGS=$((WARNINGS + 1)) ;; fail) DFAIL=$((DFAIL + 1)) ;; esac
   if [ "$JSON" = 1 ]; then
@@ -589,6 +600,11 @@ cmd_doctor() {
     [ "$(plist_get "$p" LSEnvironment:XRE_PROFILE_PATH)" = "$prof" ] || chk fail "$n/environment" "LSEnvironment does not point at the profile (run sync --force)"
     if codesign --verify --deep "$l" >/dev/null 2>&1; then chk ok "$n/signature" valid; else chk fail "$n/signature" "invalid (run sync --force)"; fi
     [ -f "$l/Contents/Resources/distribution/policies.json" ] || chk warn "$n/updates" "clone may update itself"
+    twins=$(name_twins "$l")
+    if [ -n "$twins" ]; then
+      lab=$(basename "$l" .app); res=$(resolve_app_name "$lab")
+      chk warn "$n/name" "another app is also named '$lab': $(printf '%s' "$twins" | tr '\n' ',' | sed 's/,$//; s/,/, /g') (macOS opens: ${res:-unknown}); rename or remove it, because link routers resolve apps by name and may hand links to the wrong one"
+    else chk ok "$n/name" unique; fi
     if [ -n "$srcv" ] && [ "$pv" != "$srcv" ]; then chk warn "$n/version" "built from $pv, Firefox is $srcv (run: dockprofiles sync)"
     else chk ok "$n/version" "$pv"; fi
   done
