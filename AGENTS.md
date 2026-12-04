@@ -12,6 +12,7 @@ per profile. See `README.md` for users and `docs/how-it-works.md` for the design
 - Use `--dry-run` first for anything that changes disk. `doctor --json` checks state without changing it.
 - Exit codes: `0` ok, `1` error, `2` usage, `3` warnings (doctor), `4` precondition (profile or launcher is running; quit it, don't force it).
 - Typical flow: `init --yes --root DIR`, then `add NAME --yes --profile-source fresh|copy:PROFILE --icon auto --json`, then `launch NAME`.
+- `icon NAME FILE` changes an icon in place (exit 4 if the launcher is open: ask the user to quit it, don't kill it).
 - `remove NAME --delete-profile --yes` permanently deletes profile data: only with explicit user consent.
 - Ask the user before copying an existing profile (it can be large) and before enabling `autosync`.
 
