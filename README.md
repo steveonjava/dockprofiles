@@ -51,7 +51,7 @@ dockprofiles add work
 | `sync [NAME]` | Rebuild launchers after Firefox updated (`--force` always rebuilds) |
 | `icon NAME [FILE\|auto]` | Change a launcher's icon in place (`.icns`, or a square `.png`; `auto` regenerates the colored default). The launcher must be closed |
 | `remove NAME` | Remove a launcher; `--delete-profile` also deletes its data |
-| `doctor` | Check the setup. Exit 3 on warnings, 1 on failures |
+| `doctor` | Check the setup, including other apps that share a launcher's name (link routers resolve apps by name). Exit 3 on warnings, 1 on failures |
 | `autosync on\|off\|status` | Optional launchd agent that runs `sync` when Firefox updates |
 | `install [--prefix DIR]` | Copy the tool to `~/.local/bin` |
 
