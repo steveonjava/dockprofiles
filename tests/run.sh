@@ -60,7 +60,7 @@ dp() { sh "$DP" "$@" </dev/null; } # never a TTY on stdin; --yes also disables /
 # ------------------------------------------------------------------------
 echo "basics"
 setup
-eq "version" "$(dp version)" "dockprofiles 0.1.0"
+eq "version" "$(dp version)" "dockprofiles 0.2.0"
 dp help >/dev/null 2>&1; eq "help exits 0" $? 0
 dp bogus >/dev/null 2>&1; eq "unknown command exits 2" $? 2
 dp add >/dev/null 2>&1; eq "add before init exits 1" $? 1
@@ -177,10 +177,39 @@ dp remove b --delete-profile --yes >/dev/null 2>&1
 check "--delete-profile deletes data" test ! -d "$HOME/DockProfiles/b"
 dp remove ghost >/dev/null 2>&1; eq "remove unknown exits 1" $? 1
 
+echo "icon"
+setup; dp init --yes --app "$APP" >/dev/null 2>&1; dp add work --yes --profile-source fresh >/dev/null 2>&1
+LP="$HOME/Applications/DockProfiles/Firefox work.app"; LI="$LP/Contents/Resources/firefox.icns"
+sips -z 256 256 "$T/base.png" --out "$T/custom.png" >/dev/null 2>&1; sips -s format icns "$T/custom.png" --out "$T/custom.icns" >/dev/null 2>&1
+cp "$LI" "$T/auto-before.icns"
+out=$(dp icon work "$T/custom.icns" --json 2>/dev/null); contains "icon json" "$out" '"ok":true'
+check "launcher icon is the custom .icns" cmp -s "$T/custom.icns" "$LI"
+check "icon cached for sync" cmp -s "$T/custom.icns" "$HOME/.config/dockprofiles/icons/work.icns"
+check "signature valid after icon change" codesign --verify --deep "$LP"
+eq "identity kept after icon change" "$($PLB -c 'Print :CFBundleIdentifier' "$LP/Contents/Info.plist")" "local.dockprofiles.work"
+eq "profile selector kept" "$($PLB -c 'Print :LSEnvironment:XRE_PROFILE_PATH' "$LP/Contents/Info.plist")" "$HOME/DockProfiles/work"
+dp sync --force >/dev/null 2>&1
+check "custom icon survives sync" cmp -s "$T/custom.icns" "$LI"
+dp icon work "$T/custom.png" >/dev/null 2>&1; eq "png accepted" $? 0
+cp "$LI" "$T/after-png.icns"
+dp icon work /nonexistent.png >/dev/null 2>&1; eq "missing file exits 2" $? 2
+check "failed change left the old icon" cmp -s "$T/after-png.icns" "$LI"
+printf 'not an image' >"$T/bad.png"; dp icon work "$T/bad.png" >/dev/null 2>&1; eq "corrupt image exits non-zero" $? 1
+check "corrupt image left launcher intact" codesign --verify --deep "$LP"
+dp icon work --dry-run "$T/custom.icns" >/dev/null 2>&1
+check "icon --dry-run changes nothing" cmp -s "$T/after-png.icns" "$LI"
+dp icon work auto >/dev/null 2>&1; eq "auto regenerates" $? 0
+check "auto differs from custom" sh -c "! cmp -s '$T/custom.icns' '$LI'"
+dp icon ghost "$T/custom.icns" >/dev/null 2>&1; eq "unknown launcher exits 1" $? 1
+dp icon >/dev/null 2>&1; eq "no name exits 2" $? 2
+"$LP/Contents/MacOS/firefox" & fpid=$!; sleep 1
+dp icon work "$T/custom.icns" >/dev/null 2>&1; eq "icon refuses running launcher (exit 4)" $? 4
+kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null
+
 echo "install"
 setup; out=$(dp install --prefix "$T/bin" 2>/dev/null)
 check "install copies the tool" test -x "$T/bin/dockprofiles"
-eq "installed tool runs" "$(sh "$T/bin/dockprofiles" version)" "dockprofiles 0.1.0"
+eq "installed tool runs" "$(sh "$T/bin/dockprofiles" version)" "dockprofiles 0.2.0"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

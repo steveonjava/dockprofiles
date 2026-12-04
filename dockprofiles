@@ -15,7 +15,7 @@
 
 set -u
 
-DP_VERSION="0.1.0"
+DP_VERSION="0.2.0"
 DP_RAW_URL=${DP_RAW_URL:-"https://raw.githubusercontent.com/steveonjava/dockprofiles/main/dockprofiles"}
 DP_CONFIG_DIR=${DP_CONFIG_DIR:-"$HOME/.config/dockprofiles"}
 DP_CONFIG="$DP_CONFIG_DIR/config"
@@ -517,6 +517,32 @@ cmd_sync() {
   return "$rc"
 }
 
+cmd_icon() {
+  require_macos; need_config
+  [ -n "$POS2" ] || die 2 "usage: dockprofiles icon NAME [FILE|auto]  (FILE is a .icns or square .png)"
+  [ -z "$POS3" ] || OPT_ICON=$POS3
+  find_clone "$POS2" || die 1 "no such profile launcher: $POS2"
+  is_running "$CLONE" && die 4 "'$POS2' is running; quit it first"
+  ic_p="$CLONE/Contents/Info.plist"
+  ic_label=$(plist_get "$ic_p" DockProfilesLabel); ic_prof=$(plist_get "$ic_p" DockProfilesProfile)
+  ic_slug=$(slugify "$POS2")
+  if [ "$DRY" = 1 ]; then msg "dry run: would set the icon of '$POS2' to ${OPT_ICON:-auto}"; return 0; fi
+  mktmp
+  ic_new="$TMPD/new.icns"
+  make_icon "$POS2" "$ic_slug" "$APP" "$ic_new"     # exits before touching anything if the file is bad
+  [ -s "$ic_new" ] || die 1 "icon generation produced no file"
+  mkdir -p "$DP_CONFIG_DIR/icons"
+  ic_cache="$DP_CONFIG_DIR/icons/$ic_slug.icns"
+  cp "$ic_new" "$ic_cache"
+  build_clone "$APP" "$CLONE" "$POS2" "$ic_label" "local.dockprofiles.$ic_slug" "$ic_prof" "$ic_cache" || die 1 "could not rebuild the launcher"
+  if [ "$JSON" = 1 ]; then
+    printf '{"ok":true,"name":"%s","app":"%s","icon":"%s"}\n' "$(json_str "$POS2")" "$(json_str "$CLONE")" "$(json_str "$ic_cache")"
+  else
+    printf '%s\n' "$CLONE"
+  fi
+  msg "Icon updated. If the Dock still shows the old one, quit and reopen it (or: killall Dock)."
+}
+
 cmd_remove() {
   require_macos; need_config
   [ -n "$POS2" ] || die 2 "usage: dockprofiles remove NAME [--delete-profile]"
@@ -643,6 +669,7 @@ Commands:
   list                  Show launchers and whether they are current
   launch NAME           Open a launcher
   sync [NAME]           Rebuild launchers after Firefox updated (--force to always rebuild)
+  icon NAME [FILE|auto] Change a launcher's icon (.icns or square .png; auto = generated)
   remove NAME           Remove a launcher (--delete-profile also deletes its data)
   doctor                Check setup (exit 3 on warnings, 1 on failures)
   autosync on|off|status  Rebuild automatically when Firefox updates (needs 'install')
@@ -705,6 +732,7 @@ main() {
     list|ls) cmd_list ;;
     launch|open) cmd_launch ;;
     sync) cmd_sync ;;
+    icon) cmd_icon ;;
     remove|rm) cmd_remove ;;
     doctor) cmd_doctor ;;
     install) cmd_install ;;

@@ -34,6 +34,7 @@ dockprofiles doctor --json                         # state of any existing setup
 dockprofiles init --yes --root ~/DockProfiles      # first time; default root is ~/DockProfiles
 dockprofiles add work --yes --profile-source fresh --icon auto --json
 dockprofiles add personal --yes --profile-source copy:default-release --icon auto --json
+dockprofiles icon work ~/Pictures/work.icns        # change an icon later (launcher must be closed)
 dockprofiles launch work
 dockprofiles list --json
 dockprofiles sync --json                           # after Firefox updates (exit 4 if one is open)
